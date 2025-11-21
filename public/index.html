@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Websocket Test</title>
+  <style>
+    #myMessages { border: 1px solid #ddd; padding: 8px; min-height: 60px; max-width: 600px; }
+    .msg { margin: 4px 0; padding: 6px; border-radius: 4px; background: #f3f3f3; }
+    .me { background: #dff0d8; }
+    .other { background: #f7f7f7; }
+  </style>
+</head>
+<body>
+  <h1>CHAT Luan - Conexão WebSocket iniciada</h1>
+
+  <input type="text" id="msgInput" placeholder="mensagem">
+  <button id="send">Enviar</button>
+
+  <div id="myMessages"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // checa se a lib foi carregada
+    if (typeof io === 'undefined') {
+      console.error('socket.io client não carregado. Verifique se /socket.io/socket.io.js retornou 200.');
+    }
+
+    const socket = io(); // conecta automaticamente ao host/porta atual
+
+    socket.on("connect", () => {
+      console.log("Conectado ao servidor, id:", socket.id);
+    });
+
+    socket.on("server:welcome", (data) => {
+      console.log("Recebido do servidor:", data);
+      addMessage('(server) ' + data.msg + ' — id: ' + data.id, 'other');
+    });
+
+    // RECEBE mensagens de chat (quando o servidor emite io.emit('chat:msg', {...}))
+    socket.on('chat:msg', (payload) => {
+      // payload: { from, msg, at }
+      console.log('chat:msg recebido', payload);
+      const word = socket?.id == payload?.from ? 'Eu ' : 'Outro '
+      addMessage((payload.msg || '') + '<small>('+ payload.at + ')</small> Remetente:' + word);
+    });
+
+    document.getElementById('send').addEventListener('click', sendMsg);
+    document.getElementById('msgInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendMsg();
+    });
+
+    function sendMsg(){
+      const input = document.getElementById("msgInput");
+      const msg = input.value.trim();
+      if (!msg) return;
+      //envia pro servidor
+      socket.emit("chat:msg", msg);
+      input.value = '';
+      // opcional: já adiciona localmente (servidor também emitirá para todos)
+      // addMessage(msg, 'me');
+    }
+
+    function addMessage(html, type) {
+      const wrap = document.getElementById('myMessages');
+      const p = document.createElement('div');
+      p.className = 'msg ' + (type === 'me' ? 'me' : 'other');
+      p.innerHTML = html;
+      wrap.appendChild(p);
+      // scroll automático
+      wrap.scrollTop = wrap.scrollHeight;
+    }
+  </script>
+</body>
+</html>
